@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lua Script Highlighting</title>
+    <style>
+        body {
+            font-family: 'Courier New', Courier, monospace;
+            background-color: #f4f4f4;
+            padding: 20px;
+        }
+        pre {
+            background-color: #ffffff;
+            border: 1px solid #ccc;
+            padding: 15px;
+            border-radius: 5px;
+            overflow-x: auto;
+            line-height: 1.5;
+            color: black; /* Default text color */
+        }
+        /* Color Palette */
+        .kw { color: blue; font-weight: bold; } /* Keywords & Operators */
+        .str { color: red; }                    /* Strings */
+        .cmt { color: #7f7f7f; font-style: italic; } /* Comments (Grey for readability, or change to black if needed) */
+    </style>
+</head>
+<body>
+
+<pre>
+getgenv().decompile = <span class="kw">function</span>(script)
+    <span class="kw">if</span> typeof(script) ~= <span class="str">"Instance"</span> <span class="kw">or not</span> script:IsA(<span class="str">"LuaSourceContainer"</span>) <span class="kw">then</span>
+        <span class="kw">return</span> <span class="str">"-- Invalid input: Expected a Script or ModuleScript"</span>
+    <span class="kw">end</span>
+
+    <span class="kw">local</span> SERVER_URL = <span class="str">"http://127.0.0.1:7331"</span>
+    <span class="kw">local</span> HttpService = game:GetService(<span class="str">"HttpService"</span>)
+
+    <span class="cmt">-- Resolve request function (supports most executors + Studio fallback)</span>
+    <span class="kw">local function</span> resolveRequest()
+        <span class="kw">if</span> typeof(request) == <span class="str">"function"</span> <span class="kw">then return</span> request <span class="kw">end</span>
+        <span class="kw">if</span> typeof(http_request) == <span class="str">"function"</span> <span class="kw">then return</span> http_request <span class="kw">end</span>
+        <span class="kw">if</span> syn <span class="kw">and</span> typeof(syn.request) == <span class="str">"function"</span> <span class="kw">then return</span> syn.request <span class="kw">end</span>
+        <span class="kw">if</span> http <span class="kw">and</span> typeof(http.request) == <span class="str">"function"</span> <span class="kw">then return</span> http.request <span class="kw">end</span>
+        
+        <span class="cmt">-- Studio fallback (enable HTTP requests in Game Settings)</span>
+        <span class="kw">return function</span>(options)
+            <span class="kw">local</span> responseBody
+            <span class="kw">local</span> ok, result = pcall(<span class="kw">function</span>()
+                <span class="kw">if</span> options.Method == <span class="str">"GET"</span> <span class="kw">then</span>
+                    responseBody = HttpService:GetAsync(options.Url)
+                <span class="kw">else</span>
+                    responseBody = HttpService:PostAsync(
+                        options.Url,
+                        options.Body <span class="kw">or</span> <span class="str">""</span>,
+                        Enum.HttpContentType.ApplicationJson,
+                        <span class="kw">false</span>,
+                        options.Headers <span class="kw">or</span> {}
+                    )
+                <span class="kw">end</span>
+            <span class="kw">end</span>)
+            <span class="kw">if not</span> ok <span class="kw">then</span> error(result, 2) <span class="kw">end</span>
+            <span class="kw">return</span> { StatusCode = 200, Body = responseBody }
+        <span class="kw">end</span>
+    <span class="kw">end</span>
+
+    <span class="kw">local</span> httpRequest = resolveRequest()
+
+    <span class="cmt">-- Improved Base64 encoder (from the official example)</span>
+    <span class="kw">local</span> BASE64_ALPHABET = <span class="str">"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"</span>
+    <span class="kw">local function</span> base64Encode(input)
+        <span class="kw">local</span> output = table.create(math.ceil(#input / 3) * 4)
+        <span class="kw">local</span> outIndex = 1
+        <span class="kw">for</span> index = 1, #input, 3 <span class="kw">do</span>
+            <span class="kw">local</span> b1 = string.byte(input, index) <span class="kw">or</span> 0
+            <span class="kw">local</span> b2 = string.byte(input, index + 1) <span class="kw">or</span> 0
+            <span class="kw">local</span> b3 = string.byte(input, index + 2) <span class="kw">or</span> 0
+            <span class="kw">local</span> remaining = #input - index + 1
+            <span class="kw">local</span> value = b1 * 65536 + b2 * 256 + b3
+            <span class="kw">local</span> c1 = math.floor(value / 262144) % 64
+            <span class="kw">local</span> c2 = math.floor(value / 4096) % 64
+            <span class="kw">local</span> c3 = math.floor(value / 64) % 64
+            <span class="kw">local</span> c4 = value % 64
+            output[outIndex] = string.sub(BASE64_ALPHABET, c1 + 1, c1 + 1)
+            output[outIndex + 1] = string.sub(BASE64_ALPHABET, c2 + 1, c2 + 1)
+            output[outIndex + 2] = remaining >= 2 <span class="kw">and</span> string.sub(BASE64_ALPHABET, c3 + 1, c3 + 1) <span class="kw">or</span> <span class="str">"="</span>
+            output[outIndex + 3] = remaining >= 3 <span class="kw">and</span> string.sub(BASE64_ALPHABET, c4 + 1, c4 + 1) <span class="kw">or</span> <span class="str">"="</span>
+            outIndex += 4
+        <span class="kw">end</span>
+        <span class="kw">return</span> table.concat(output)
+    <span class="kw">end</span>
+
+    <span class="cmt">-- Get bytecode</span>
+    <span class="kw">local</span> success, bytecode = pcall(getscriptbytecode, script)
+    <span class="kw">if not</span> success <span class="kw">or not</span> bytecode <span class="kw">then</span>
+        <span class="kw">return</span> <span class="str">"-- Failed to get bytecode (executor may not support getscriptbytecode)"</span>
+    <span class="kw">end</span>
+
+    <span class="cmt">-- Send to local luau-disassembler server</span>
+    <span class="kw">local</span> ok, result = pcall(
